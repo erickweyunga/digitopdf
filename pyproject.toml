@@ -1,0 +1,13 @@
+[project]
+name = "digitopdf"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "orbyt",
+    "PyMuPDF>=1.24",
+    "openai>=1.0",
+    "pydantic-settings>=2.0",
+]
+
+[tool.uv.sources]
+orbyt = { path = "/Users/maverickweyunga/dev/heyoo/packages/orbyt" }

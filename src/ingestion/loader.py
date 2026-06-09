@@ -1,4 +1,4 @@
-"""PDF extractor module built with orbyt."""
+"""Load and extract raw content from PDFs."""
 
 from __future__ import annotations
 
@@ -9,26 +9,23 @@ import fitz
 from orbyt import DEFAULT_ACTION, Flow, Result, SharedStore, new_node
 
 
-def extract(pdf_path: str, output_dir: str = "output") -> SharedStore:
-    """Extract text, images, and tables from a PDF.
-
-    Returns a SharedStore with keys: pdf, text, images, tables.
-    """
+def load_pdf(pdf_path: str, output_dir: str = "output") -> SharedStore:
+    """Extract text, images, and tables from a PDF."""
     shared = SharedStore()
     shared.set("path", pdf_path)
     shared.set("output_dir", output_dir)
-    build_flow().run_flow(shared)
+    _build_flow().run_flow(shared)
     return shared
 
 
-def build_flow() -> Flow:
+def _build_flow() -> Flow:
     load = new_node().with_name("load").with_prep_func(lambda s: Result(s.get_string("path"))).with_exec_func(_load).with_post_func(_store("pdf"))
     text = new_node().with_name("text").with_prep_func(_get("pdf")).with_exec_func(_extract_text).with_post_func(_store("text"))
     images = new_node().with_name("images").with_prep_func(_prep_images).with_exec_func(_extract_images).with_post_func(_store("images"))
     tables = new_node().with_name("tables").with_prep_func(_get("pdf")).with_exec_func(_extract_tables).with_post_func(_store("tables"))
 
     return (
-        Flow(load, name="PDF Extractor")
+        Flow(load, name="PDF Loader")
         .connect(load, DEFAULT_ACTION, text)
         .connect(text, DEFAULT_ACTION, images)
         .connect(images, DEFAULT_ACTION, tables)

@@ -1,0 +1,5 @@
+model: gpt-4.1-mini
+output_dir: output
+max_text_chars: 8000
+image_max_tokens: 300
+temperature: 0.3

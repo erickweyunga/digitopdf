@@ -13,3 +13,6 @@ build/
 .idea/
 *.lock
 output/
+logs/*.log
+*.pdf
+!sample.pdf

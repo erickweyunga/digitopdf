@@ -6,25 +6,27 @@ import base64
 import os
 
 from orbyt import DEFAULT_ACTION, Flow, Result, SharedStore, new_node
-from ai import get_client, ask, describe_image
+from src.llm import get_client, ask, describe_image
+from src.prompts import SUMMARIZE, EXTRACT_ENTITIES, ANALYZE_TABLE
+from src.utils.config import config
 
 
-def analyze(shared: SharedStore, model: str = "gpt-4.1-mini") -> SharedStore:
+def analyze(shared: SharedStore, model: str | None = None) -> SharedStore:
     """Run AI analysis on previously extracted PDF content."""
     client, model = get_client(model)
     shared.set("_client", client)
     shared.set("_model", model)
-    build_analysis_flow().run_flow(shared)
+    _build_flow().run_flow(shared)
     return shared
 
 
-def build_analysis_flow() -> Flow:
+def _build_flow() -> Flow:
     summarize = (
         new_node()
-         .with_name("summarize")
-         .with_prep_func(_prep_text)
-         .with_exec_func(_summarize)
-         .with_post_func(_store("summary"))
+        .with_name("summarize")
+        .with_prep_func(_prep_text)
+        .with_exec_func(_summarize)
+        .with_post_func(_store("summary"))
     )
     entities = (
         new_node()
@@ -62,7 +64,7 @@ def _store(key):
 
 def _prep_text(s: SharedStore) -> Result:
     return Result({
-        "text": (s.get_dict("text") or {}).get("full_text", "")[:8000],
+        "text": (s.get_dict("text") or {}).get("full_text", "")[:config.max_text_chars],
         "client": s.get("_client")[0],
         "model": s.get_string("_model"),
     })
@@ -89,16 +91,14 @@ def _summarize(r: Result) -> Result:
     data = r.must_dict()
     if not data["text"].strip():
         return Result({"summary": "No text content."})
-    return Result({"summary": ask(data["client"], data["model"],
-        f"Summarize this document concisely:\n\n{data['text']}")})
+    return Result({"summary": ask(data["client"], data["model"], SUMMARIZE.format(text=data["text"]))})
 
 
 def _extract_entities(r: Result) -> Result:
     data = r.must_dict()
     if not data["text"].strip():
         return Result({"raw": "[]"})
-    return Result({"raw": ask(data["client"], data["model"],
-        f"Extract key entities. Return JSON list with 'name', 'type' (person/org/date/location/amount), 'context' fields.\n\n{data['text']}")})
+    return Result({"raw": ask(data["client"], data["model"], EXTRACT_ENTITIES.format(text=data["text"]))})
 
 
 def _analyze_tables(r: Result) -> Result:
@@ -110,7 +110,7 @@ def _analyze_tables(r: Result) -> Result:
         table_str = f"Headers: {tbl['headers']}\nRows: {tbl['rows'][:10]}"
         analyses.append({
             "page": tbl["page"],
-            "analysis": ask(data["client"], data["model"], f"Analyze this table briefly:\n\n{table_str}"),
+            "analysis": ask(data["client"], data["model"], ANALYZE_TABLE.format(table=table_str)),
         })
     return Result({"analyses": analyses, "count": len(analyses)})
 
